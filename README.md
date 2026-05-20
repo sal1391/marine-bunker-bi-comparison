@@ -40,7 +40,8 @@ Each app has its own isolated `.venv` (per-framework via uv) and imports the edi
 | FastAPI | 620 | 8 | — | `apps/fastapi_app/` |
 | Flask | 437 | 5 | — | `apps/flask_app/` |
 | NiceGUI | 682 | 4 | — | `apps/nicegui_app/` |
-| Reflex | 1178 | 3 | — | `apps/reflex_app/` |
+| Panel | 700 | 6 | — | `apps/panel_app/` |
+| Reflex | 1180 | 3 | — | `apps/reflex_app/` |
 <!-- END measure.py -->
 
 Regenerate the table any time the code changes:
