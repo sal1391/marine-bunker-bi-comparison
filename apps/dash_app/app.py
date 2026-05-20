@@ -7,6 +7,7 @@ from dash import Dash, html, Input, Output
 
 from bunker_shared.style import register_template, COLORS
 from bunker_dash.components.header import header_band, subnav
+from bunker_dash.components.filters import filter_rail
 
 
 def create_app() -> Dash:
@@ -18,10 +19,8 @@ def create_app() -> Dash:
         children=[
             header_band(),
             subnav(active="Overview"),
-            html.Div(
-                "Body placeholder",
-                style={"padding": 24, "color": COLORS["muted"], "fontSize": 12},
-            ),
+            filter_rail(),
+            html.Div(id="bunker-body", style={"padding": "0"}),
         ],
     )
 
