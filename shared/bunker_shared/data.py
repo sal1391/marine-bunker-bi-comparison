@@ -203,3 +203,25 @@ def kpis(df: pd.DataFrame) -> dict:
         "total_margin_delta_pct": _safe_pct(total_margin, p_margin),
         "avg_margin_per_mt_delta_pct": _safe_pct(avg_margin, p_avg),
     }
+
+
+def timeseries(df: pd.DataFrame) -> pd.DataFrame:
+    """Long-format daily margin by port.
+
+    Columns: date (datetime), port (str), daily_margin (float).
+    Sorted by (date, port). Returns empty (typed) frame for empty input.
+    """
+    if len(df) == 0:
+        return pd.DataFrame({
+            "date": pd.Series(dtype="datetime64[ns]"),
+            "port": pd.Series(dtype="object"),
+            "daily_margin": pd.Series(dtype="float64"),
+        })
+    grouped = (
+        df.groupby([df["date"].dt.normalize(), "port"], observed=True)["total_margin"]
+        .sum()
+        .reset_index()
+    )
+    grouped.columns = ["date", "port", "daily_margin"]
+    grouped["port"] = grouped["port"].astype(str)
+    return grouped.sort_values(["date", "port"]).reset_index(drop=True)
