@@ -10,7 +10,7 @@ from bunker_shared.data import get_data, filter_data, kpis
 from bunker_dash.components.header import header_band, subnav
 from bunker_dash.components.filters import filter_rail
 from bunker_dash.components.kpis import kpi_strip_layout, render_kpis
-from bunker_dash.components.charts import figure_timeseries
+from bunker_dash.components.charts import figure_timeseries, figure_grade_segment
 
 
 def create_app() -> Dash:
@@ -30,6 +30,15 @@ def create_app() -> Dash:
                     html.Div(dcc.Graph(id="chart-timeseries", config={"displayModeBar": False}),
                              style={"background": COLORS["bg"], "padding": "14px 16px"}),
                     html.Div(id="right-rail", style={"background": COLORS["bg"], "padding": "14px 16px"}),
+                ],
+            ),
+            html.Div(
+                style={"display": "grid", "gridTemplateColumns": "1fr 1fr", "gap": "1px", "background": COLORS["rule"]},
+                children=[
+                    html.Div(dcc.Graph(id="chart-grade-segment", config={"displayModeBar": False}),
+                             style={"background": COLORS["bg"], "padding": "14px 16px"}),
+                    html.Div(dcc.Graph(id="chart-heatmap", config={"displayModeBar": False}),
+                             style={"background": COLORS["bg"], "padding": "14px 16px"}),
                 ],
             ),
         ],
@@ -72,6 +81,23 @@ def create_app() -> Dash:
             dr = (_date.fromisoformat(start_date[:10]), _date.fromisoformat(end_date[:10]))
         filtered = filter_data(df, date_range=dr, ports=ports, grades=grades, segments=segments)
         return figure_timeseries(filtered)
+
+    @app.callback(
+        Output("chart-grade-segment", "figure"),
+        Input("f-date-range", "start_date"),
+        Input("f-date-range", "end_date"),
+        Input("f-ports", "value"),
+        Input("f-grades", "value"),
+        Input("f-segments", "value"),
+    )
+    def _update_grade_segment(start_date, end_date, ports, grades, segments):
+        from datetime import date as _date
+        df = get_data()
+        dr = None
+        if start_date and end_date:
+            dr = (_date.fromisoformat(start_date[:10]), _date.fromisoformat(end_date[:10]))
+        filtered = filter_data(df, date_range=dr, ports=ports, grades=grades, segments=segments)
+        return figure_grade_segment(filtered)
 
     return app
 

@@ -29,3 +29,24 @@ def figure_timeseries(df: pd.DataFrame) -> go.Figure:
         xaxis_title=None,
     )
     return fig
+
+
+def figure_grade_segment(df: pd.DataFrame) -> go.Figure:
+    pivot = by_grade_segment(df)
+    fig = go.Figure(layout={"template": PLOTLY_TEMPLATE_NAME})
+    for i, seg in enumerate(pivot.columns):
+        fig.add_bar(
+            name=seg,
+            x=pivot.index,
+            y=pivot[seg],
+            marker_color=[COLORS["accent"], COLORS["ink"], COLORS["muted"]][i % 3],
+            hovertemplate="%{x} · %{fullData.name}<br>$%{y:,.0f}<extra></extra>",
+        )
+    fig.update_layout(
+        title="Margin by Grade × Segment",
+        barmode="group",
+        height=300,
+        yaxis_title=None,
+        xaxis_title=None,
+    )
+    return fig
