@@ -8,11 +8,26 @@ from dash import Dash, html, dcc, Input, Output, State
 
 from bunker_shared.style import register_template, COLORS, FONTS
 from bunker_shared.data import get_data, filter_data, kpis
+from bunker_shared._constants import SEGMENTS
 from bunker_dash.components.header import header_band, subnav
 from bunker_dash.components.filters import filter_rail
 from bunker_dash.components.kpis import kpi_strip_layout, render_kpis
 from bunker_dash.components.charts import figure_timeseries, figure_grade_segment, figure_heatmap
 from bunker_dash.components.table import transactions_table, df_to_records
+
+
+def _apply_xfilter(filtered_df, xfilter):
+    """Apply the click-driven cross-filter (a {grade, segment_idx} dict)."""
+    if not xfilter:
+        return filtered_df
+    grade = xfilter.get("grade")
+    seg_idx = xfilter.get("segment_idx")
+    if grade is None:
+        return filtered_df
+    out = filtered_df[filtered_df["grade"] == grade]
+    if seg_idx is not None and seg_idx < len(SEGMENTS):
+        out = out[out["customer_segment"] == SEGMENTS[seg_idx]]
+    return out
 
 
 def create_app() -> Dash:
@@ -22,6 +37,7 @@ def create_app() -> Dash:
     app.layout = html.Div(
         style={"background": COLORS["bg"], "minHeight": "100vh"},
         children=[
+            dcc.Store(id="xfilter", data={}),
             header_band(),
             subnav(active="Overview"),
             filter_rail(),
@@ -95,14 +111,16 @@ def create_app() -> Dash:
         Input("f-ports", "value"),
         Input("f-grades", "value"),
         Input("f-segments", "value"),
+        Input("xfilter", "data"),
     )
-    def _update_timeseries(start_date, end_date, ports, grades, segments):
+    def _update_timeseries(start_date, end_date, ports, grades, segments, xfilter):
         from datetime import date as _date
         df = get_data()
         dr = None
         if start_date and end_date:
             dr = (_date.fromisoformat(start_date[:10]), _date.fromisoformat(end_date[:10]))
         filtered = filter_data(df, date_range=dr, ports=ports, grades=grades, segments=segments)
+        filtered = _apply_xfilter(filtered, xfilter)
         return figure_timeseries(filtered)
 
     @app.callback(
@@ -129,14 +147,16 @@ def create_app() -> Dash:
         Input("f-ports", "value"),
         Input("f-grades", "value"),
         Input("f-segments", "value"),
+        Input("xfilter", "data"),
     )
-    def _update_heatmap(start_date, end_date, ports, grades, segments):
+    def _update_heatmap(start_date, end_date, ports, grades, segments, xfilter):
         from datetime import date as _date
         df = get_data()
         dr = None
         if start_date and end_date:
             dr = (_date.fromisoformat(start_date[:10]), _date.fromisoformat(end_date[:10]))
         filtered = filter_data(df, date_range=dr, ports=ports, grades=grades, segments=segments)
+        filtered = _apply_xfilter(filtered, xfilter)
         return figure_heatmap(filtered)
 
     @app.callback(
@@ -146,15 +166,34 @@ def create_app() -> Dash:
         Input("f-ports", "value"),
         Input("f-grades", "value"),
         Input("f-segments", "value"),
+        Input("xfilter", "data"),
     )
-    def _update_table(start_date, end_date, ports, grades, segments):
+    def _update_table(start_date, end_date, ports, grades, segments, xfilter):
         from datetime import date as _date
         df = get_data()
         dr = None
         if start_date and end_date:
             dr = (_date.fromisoformat(start_date[:10]), _date.fromisoformat(end_date[:10]))
         filtered = filter_data(df, date_range=dr, ports=ports, grades=grades, segments=segments)
+        filtered = _apply_xfilter(filtered, xfilter)
         return df_to_records(filtered)
+
+    @app.callback(
+        Output("xfilter", "data"),
+        Input("chart-grade-segment", "clickData"),
+        State("xfilter", "data"),
+    )
+    def _capture_click(click, current):
+        current = dict(current or {})
+        if click is None:
+            return current
+        pt = click["points"][0]
+        grade = pt["x"]
+        segment = pt["curveNumber"]  # 0/1/2 in column order (SEGMENTS index)
+        # Toggle: clicking the same bar clears the cross-filter
+        if current.get("grade") == grade and current.get("segment_idx") == segment:
+            return {}
+        return {"grade": grade, "segment_idx": segment}
 
     @app.callback(
         Output("download-csv", "data"),
