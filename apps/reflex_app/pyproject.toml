@@ -1,0 +1,20 @@
+[project]
+name = "bunker-reflex"
+version = "0.1.0"
+description = "Reflex implementation of the Bunker Margin Monitor."
+requires-python = ">=3.11"
+dependencies = [
+  "reflex>=0.6",
+  "pandas>=2.2",
+  "bunker-shared",
+]
+
+[tool.uv.sources]
+bunker-shared = { path = "../../shared", editable = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["bunker_reflex"]
