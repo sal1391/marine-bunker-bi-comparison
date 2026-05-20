@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+*.venv/
+venv/
+
+# uv / pip
+uv.lock
+pip-log.txt
+
+# Pytest / mypy / ruff
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Generated parquet (regenerated on first run; not tracked)
+shared/bunker_shared/data.parquet
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Superpowers
+.superpowers/
+
+# Build artifacts
+build/
+dist/
+*.egg
