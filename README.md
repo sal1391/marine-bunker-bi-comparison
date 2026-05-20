@@ -36,6 +36,7 @@ Each app has its own isolated `.venv` (per-framework via uv) and imports the edi
 | Framework | LOC | Direct deps | Cold start | App dir |
 |-----------|-----|-------------|------------|---------|
 | Dash | 606 | 7 | — | `apps/dash_app/` |
+| Django | 577 | 5 | — | `apps/django_app/` |
 <!-- END measure.py -->
 
 Regenerate the table any time the code changes:
