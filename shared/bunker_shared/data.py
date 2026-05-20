@@ -133,3 +133,73 @@ def filter_data(
     if segments is not None:
         out = out[out["customer_segment"].isin(segments)]
     return out.reset_index(drop=True)
+
+
+def _safe_pct(curr: float, prev: float) -> float:
+    if prev == 0:
+        return 0.0
+    return float((curr - prev) / prev * 100.0)
+
+
+def kpis(df: pd.DataFrame) -> dict:
+    """Aggregate KPIs for the filtered dataframe.
+
+    Deltas compare against the equivalently-sized window immediately preceding
+    the current window in the FULL (unfiltered) dataset. If the current window
+    spans all available history (or `df` is empty), deltas are 0.0.
+    """
+    if len(df) == 0:
+        return {
+            "total_volume_mt": 0.0,
+            "total_margin": 0.0,
+            "avg_margin_per_mt": 0.0,
+            "n_tx": 0,
+            "total_volume_delta_pct": 0.0,
+            "total_margin_delta_pct": 0.0,
+            "avg_margin_per_mt_delta_pct": 0.0,
+        }
+
+    total_volume = float(df["volume_mt"].sum())
+    total_margin = float(df["total_margin"].sum())
+    avg_margin = total_margin / total_volume if total_volume else 0.0
+    n_tx = int(len(df))
+
+    # Prior window: same length, shifted back by its own duration
+    full = get_data()
+    cur_start = df["date"].min()
+    cur_end = df["date"].max()
+    duration = cur_end - cur_start
+    if duration.days <= 0:
+        prior = full.iloc[0:0]
+    else:
+        prior_start = cur_start - duration - pd.Timedelta(days=1)
+        prior_end = cur_start - pd.Timedelta(days=1)
+        if prior_end < full["date"].min():
+            prior = full.iloc[0:0]
+        else:
+            prior = full[(full["date"] >= prior_start) & (full["date"] <= prior_end)]
+
+    if len(prior) == 0:
+        return {
+            "total_volume_mt": total_volume,
+            "total_margin": total_margin,
+            "avg_margin_per_mt": avg_margin,
+            "n_tx": n_tx,
+            "total_volume_delta_pct": 0.0,
+            "total_margin_delta_pct": 0.0,
+            "avg_margin_per_mt_delta_pct": 0.0,
+        }
+
+    p_volume = float(prior["volume_mt"].sum())
+    p_margin = float(prior["total_margin"].sum())
+    p_avg = p_margin / p_volume if p_volume else 0.0
+
+    return {
+        "total_volume_mt": total_volume,
+        "total_margin": total_margin,
+        "avg_margin_per_mt": avg_margin,
+        "n_tx": n_tx,
+        "total_volume_delta_pct": _safe_pct(total_volume, p_volume),
+        "total_margin_delta_pct": _safe_pct(total_margin, p_margin),
+        "avg_margin_per_mt_delta_pct": _safe_pct(avg_margin, p_avg),
+    }
