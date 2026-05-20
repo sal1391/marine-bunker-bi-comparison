@@ -33,3 +33,63 @@ PORT_PALETTE: dict[str, str] = {
     "Algeciras": "#d97706",
     "Hong Kong": "#374151",
 }
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Plotly template
+# ─────────────────────────────────────────────────────────────────────────────
+PLOTLY_TEMPLATE_NAME: str = "bunker"
+
+PLOTLY_TEMPLATE: dict = {
+    "layout": {
+        "paper_bgcolor": COLORS["bg"],
+        "plot_bgcolor": COLORS["bg"],
+        "font": {
+            "family": FONTS["sans"],
+            "color": COLORS["ink"],
+            "size": 12,
+        },
+        "title": {
+            "font": {"family": FONTS["serif"], "size": 14, "color": COLORS["ink"]},
+            "x": 0.0,
+            "xanchor": "left",
+        },
+        "colorway": list(PORT_PALETTE.values()),
+        "xaxis": {
+            "showgrid": False,
+            "showline": True,
+            "linecolor": COLORS["rule"],
+            "ticks": "outside",
+            "tickcolor": COLORS["rule"],
+            "tickfont": {"family": FONTS["sans"], "size": 10, "color": COLORS["muted"]},
+        },
+        "yaxis": {
+            "showgrid": True,
+            "gridcolor": COLORS["rule"],
+            "gridwidth": 1,
+            "zeroline": False,
+            "showline": False,
+            "tickfont": {"family": FONTS["sans"], "size": 10, "color": COLORS["muted"]},
+        },
+        "legend": {
+            "bgcolor": COLORS["bg"],
+            "bordercolor": COLORS["rule"],
+            "borderwidth": 1,
+            "font": {"family": FONTS["sans"], "size": 10, "color": COLORS["ink"]},
+            "orientation": "h",
+            "y": -0.18,
+        },
+        "hoverlabel": {
+            "bgcolor": COLORS["bg"],
+            "bordercolor": COLORS["accent"],
+            "font": {"family": FONTS["sans"], "size": 11, "color": COLORS["ink"]},
+        },
+        "margin": {"l": 48, "r": 16, "t": 32, "b": 40},
+    }
+}
+
+
+def register_template() -> None:
+    """Register the template with plotly.io so it can be referenced by name."""
+    import plotly.graph_objects as go
+    import plotly.io as pio
+    pio.templates[PLOTLY_TEMPLATE_NAME] = go.layout.Template(PLOTLY_TEMPLATE)
