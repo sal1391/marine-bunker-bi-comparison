@@ -4,7 +4,8 @@ from __future__ import annotations
 import io
 from datetime import datetime
 
-from dash import Dash, html, dcc, Input, Output, State
+import diskcache
+from dash import Dash, DiskcacheManager, html, dcc, Input, Output, State
 
 from bunker_shared.style import register_template, COLORS, FONTS
 from bunker_shared.data import get_data, filter_data, kpis
@@ -32,7 +33,14 @@ def _apply_xfilter(filtered_df, xfilter):
 
 def create_app() -> Dash:
     register_template()
-    app = Dash(__name__, title="Bunker — Dash", suppress_callback_exceptions=True)
+    cache = diskcache.Cache(".cache")
+    background_manager = DiskcacheManager(cache)
+    app = Dash(
+        __name__,
+        title="Bunker — Dash",
+        suppress_callback_exceptions=True,
+        background_callback_manager=background_manager,
+    )
 
     app.layout = html.Div(
         style={"background": COLORS["bg"], "minHeight": "100vh"},
@@ -55,8 +63,20 @@ def create_app() -> Dash:
                 children=[
                     html.Div(dcc.Graph(id="chart-grade-segment", config={"displayModeBar": False}),
                              style={"background": COLORS["bg"], "padding": "14px 16px"}),
-                    html.Div(dcc.Graph(id="chart-heatmap", config={"displayModeBar": False}),
-                             style={"background": COLORS["bg"], "padding": "14px 16px"}),
+                    html.Div(
+                        style={"background": COLORS["bg"], "padding": "14px 16px", "position": "relative"},
+                        children=[
+                            html.Div(id="heatmap-progress", style={
+                                "display": "none",
+                                "position": "absolute", "top": "8px", "right": "8px",
+                                "background": COLORS["accent"], "color": "#fff",
+                                "fontSize": "9px", "letterSpacing": "1px", "textTransform": "uppercase",
+                                "padding": "3px 8px",
+                                "zIndex": 10,
+                            }),
+                            dcc.Graph(id="chart-heatmap", config={"displayModeBar": False}),
+                        ],
+                    ),
                 ],
             ),
             html.Div(
@@ -148,15 +168,27 @@ def create_app() -> Dash:
         Input("f-grades", "value"),
         Input("f-segments", "value"),
         Input("xfilter", "data"),
+        background=True,
+        progress=Output("heatmap-progress", "children"),
+        running=[(Output("heatmap-progress", "style"),
+                  {"display": "block", "position": "absolute", "top": "8px", "right": "8px",
+                   "background": COLORS["accent"], "color": "#fff",
+                   "fontSize": "9px", "letterSpacing": "1px", "textTransform": "uppercase",
+                   "padding": "3px 8px", "zIndex": 10},
+                  {"display": "none", "position": "absolute", "top": "8px", "right": "8px"})],
     )
-    def _update_heatmap(start_date, end_date, ports, grades, segments, xfilter):
+    def _update_heatmap(set_progress, start_date, end_date, ports, grades, segments, xfilter):
+        import time
         from datetime import date as _date
+        set_progress("Loading…")
         df = get_data()
         dr = None
         if start_date and end_date:
             dr = (_date.fromisoformat(start_date[:10]), _date.fromisoformat(end_date[:10]))
         filtered = filter_data(df, date_range=dr, ports=ports, grades=grades, segments=segments)
         filtered = _apply_xfilter(filtered, xfilter)
+        set_progress("Aggregating…")
+        time.sleep(0.3)  # makes the progress visible — demo only
         return figure_heatmap(filtered)
 
     @app.callback(
