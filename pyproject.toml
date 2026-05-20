@@ -10,6 +10,10 @@ dev = [
   "pytest-xdist>=3.5",
   "httpx>=0.27",
   "ruff>=0.5",
+  # Reflex spawns granian → multiprocessing workers that on Windows do not
+  # die when their parent does. The parity-test cleanup walks the process
+  # tree with psutil to kill every descendant.
+  "psutil>=5.9",
   "bunker-shared",
 ]
 

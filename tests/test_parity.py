@@ -27,6 +27,13 @@ APPS_UNDER_TEST = {
     "flask": {"dir": "apps/flask_app", "port": 8002, "path": "/parity/export"},
     "fastapi": {"dir": "apps/fastapi_app", "port": 8003, "path": "/parity/export"},
     "nicegui": {"dir": "apps/nicegui_app", "port": 8004, "path": "/parity/export"},
+    # Reflex's --env prod requires unified frontend+backend on a single port,
+    # so the parity endpoint is on the same 8005 port as the user-facing UI.
+    # Cold boot is slow (Next.js static export) so we give it more headroom.
+    "reflex": {
+        "dir": "apps/reflex_app", "port": 8005, "path": "/parity/export",
+        "boot_timeout": 120,
+    },
 }
 
 
@@ -64,6 +71,7 @@ def test_app_export_matches_shared_layer(app_name, repo_root):
     workdir = repo_root / cfg["dir"]
     port = cfg["port"]
     path = cfg["path"]
+    boot_timeout = cfg.get("boot_timeout", 30)
 
     assert _free_port_is(port), f"port {port} already in use; stop any running {app_name} instance"
 
@@ -79,16 +87,23 @@ def test_app_export_matches_shared_layer(app_name, repo_root):
         # `uv` isn't on PATH, so go through `python -m uv run`
         cmd = [sys.executable, "-m", "uv", "run", "python", "app.py"]
 
+    # Capture stdout/stderr to a tmp log so we can surface boot failures
+    # (instead of silently timing out into DEVNULL). The file is opened in
+    # binary mode because some apps emit non-UTF-8 progress bars.
+    log_path = workdir / f".parity-stdout-{app_name}.log"
+    log_fh = log_path.open("wb")
     proc = subprocess.Popen(
         cmd,
         cwd=workdir,
         env=child_env,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
+        stdout=log_fh,
+        stderr=subprocess.STDOUT,
     )
     try:
-        # Wait up to 30s for the app to bind
-        deadline = time.time() + 30
+        # Wait up to `boot_timeout` seconds for the app to bind. Most apps
+        # come up in under 5s; Reflex statically exports a Next.js bundle
+        # on first prod boot and can take ~2 minutes on a cold cache.
+        deadline = time.time() + boot_timeout
         while time.time() < deadline:
             try:
                 r = httpx.get(f"http://127.0.0.1:{port}/", timeout=1.0)
@@ -98,18 +113,85 @@ def test_app_export_matches_shared_layer(app_name, repo_root):
                 pass
             time.sleep(0.5)
         else:
-            pytest.fail(f"{app_name} did not start within 30s")
+            # Drain the captured log and include in the failure message so
+            # we don't have to dig through log files to diagnose.
+            log_fh.flush()
+            try:
+                tail = log_path.read_bytes()[-2000:].decode("utf-8", "replace")
+            except OSError:
+                tail = "(could not read stdout log)"
+            pytest.fail(
+                f"{app_name} did not start within {boot_timeout}s.\n"
+                f"--- tail of {log_path.name} ---\n{tail}"
+            )
 
         params = {"ports": ",".join(PORTS[:3]), "grades": "VLSFO"}
         r = httpx.get(f"http://127.0.0.1:{port}{path}", params=params, timeout=10.0)
         assert r.status_code == 200
         assert r.text.strip() == _expected_csv().strip()
     finally:
-        proc.terminate()
+        _kill_process_tree(proc)
         try:
-            proc.wait(timeout=10)
-        except subprocess.TimeoutExpired:
-            proc.kill()
+            log_fh.close()
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def _kill_process_tree(proc: subprocess.Popen) -> None:
+    """Terminate the spawned process and every descendant.
+
+    The dash/django/etc. apps run as a single Python process so a plain
+    ``proc.terminate()`` is enough. Reflex spawns granian → multiprocessing
+    workers; on Windows the workers don't always die when the parent does
+    (orphaned children get reparented to the System idle process and keep
+    listening on the bound port). We use ``psutil`` to walk the tree and
+    kill every PID explicitly.
+    """
+    try:
+        import psutil  # type: ignore
+    except ImportError:
+        psutil = None  # type: ignore
+
+    pids: list[int] = []
+    if psutil is not None:
+        try:
+            parent = psutil.Process(proc.pid)
+            pids = [p.pid for p in parent.children(recursive=True)] + [proc.pid]
+        except psutil.NoSuchProcess:
+            pids = [proc.pid]
+    else:
+        pids = [proc.pid]
+
+    # First pass: polite SIGTERM-equivalent
+    proc.terminate()
+    if psutil is not None:
+        for pid in pids:
+            try:
+                psutil.Process(pid).terminate()
+            except (psutil.NoSuchProcess, psutil.AccessDenied):
+                pass
+
+    try:
+        proc.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        pass
+
+    # Second pass: hard kill anything still alive
+    if psutil is not None:
+        for pid in pids:
+            try:
+                psutil.Process(pid).kill()
+            except (psutil.NoSuchProcess, psutil.AccessDenied):
+                pass
+    try:
+        proc.kill()
+    except Exception:  # noqa: BLE001
+        pass
+
+    try:
+        proc.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        pass
 
 
 def test_parity_csv_baseline_is_stable():
