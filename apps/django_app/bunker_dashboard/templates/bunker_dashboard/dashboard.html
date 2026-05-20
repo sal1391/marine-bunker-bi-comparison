@@ -1,0 +1,123 @@
+{% extends "bunker_dashboard/base.html" %}
+
+{% block body %}
+<div class="bunker-header">
+  <div>
+    <span class="wordmark">Bunker</span>
+    <span class="label">Margin Monitor · Django</span>
+  </div>
+  <div id="bunker-clock" class="clock">LIVE</div>
+</div>
+
+<div class="bunker-subnav">
+  {% for tab in tabs %}
+    <a href="#" class="{% if tab == active_tab %}active{% endif %}">{{ tab }}</a>
+  {% endfor %}
+</div>
+
+<form id="filter-form" class="bunker-filters" method="get" action="."
+      hx-get="{% url 'bunker_dashboard:kpis_partial' %}"
+      hx-trigger="change delay:150ms"
+      hx-target="#bunker-kpis"
+      hx-swap="innerHTML"
+      hx-include="this">
+  <label>Start
+    <input type="date" name="start" value="{{ start_date }}" min="{{ start_date }}" max="{{ end_date }}">
+  </label>
+  <label>End
+    <input type="date" name="end" value="{{ end_date }}" min="{{ start_date }}" max="{{ end_date }}">
+  </label>
+  <label>Ports
+    <select name="ports" multiple size="4">
+      {% for p in ports %}<option value="{{ p }}" selected>{{ p }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Grades
+    <select name="grades" multiple size="3">
+      {% for g in grades %}<option value="{{ g }}" selected>{{ g }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Segments
+    <select name="segments" multiple size="3">
+      {% for s in segments %}<option value="{{ s }}" selected>{{ s }}</option>{% endfor %}
+    </select>
+  </label>
+
+  <!-- Hidden triggers that fan the same `change` event out to every partial. -->
+  <span style="display:none"
+        hx-get="{% url 'bunker_dashboard:timeseries_partial' %}"
+        hx-trigger="change from:#filter-form delay:150ms"
+        hx-target="#chart-timeseries-wrap"
+        hx-swap="innerHTML"
+        hx-include="#filter-form"></span>
+  <span style="display:none"
+        hx-get="{% url 'bunker_dashboard:grade_segment_partial' %}"
+        hx-trigger="change from:#filter-form delay:150ms"
+        hx-target="#chart-grade-segment-wrap"
+        hx-swap="innerHTML"
+        hx-include="#filter-form"></span>
+  <span style="display:none"
+        hx-get="{% url 'bunker_dashboard:heatmap_partial' %}"
+        hx-trigger="change from:#filter-form delay:150ms"
+        hx-target="#chart-heatmap-wrap"
+        hx-swap="innerHTML"
+        hx-include="#filter-form"></span>
+  <span style="display:none"
+        hx-get="{% url 'bunker_dashboard:table_partial' %}"
+        hx-trigger="change from:#filter-form delay:150ms"
+        hx-target="#transactions-table-wrap"
+        hx-swap="innerHTML"
+        hx-include="#filter-form"></span>
+</form>
+
+<div id="bunker-kpis" class="bunker-kpis">
+  {% include "bunker_dashboard/partials/kpis.html" %}
+</div>
+
+<div class="bunker-grid">
+  <div id="chart-timeseries-wrap">
+    {% include "bunker_dashboard/partials/chart.html" with div_id="chart-timeseries" fig_json=fig_timeseries only %}
+  </div>
+  <div id="chart-grade-segment-wrap">
+    {% include "bunker_dashboard/partials/chart.html" with div_id="chart-grade-segment" fig_json=fig_grade_segment only %}
+  </div>
+</div>
+
+<div class="bunker-grid-2x">
+  <div class="cell" id="chart-heatmap-wrap">
+    {% include "bunker_dashboard/partials/chart.html" with div_id="chart-heatmap" fig_json=fig_heatmap only %}
+  </div>
+  <div class="cell">
+    <div class="bunker-section-title">Notes</div>
+    <p style="font-size: 11px; color: var(--muted); line-height: 1.5;">
+      Diverging scale — red below zero, white at zero, green above. Heatmap view is
+      cached for 60s via <code>@cache_page(60)</code>.
+    </p>
+  </div>
+</div>
+
+<div class="bunker-export-row">
+  <a class="bunker-export-btn" href="{% url 'bunker_dashboard:export_csv' %}?{{ filter_qs }}">Export CSV</a>
+</div>
+
+<div id="transactions-table-wrap">
+  {% include "bunker_dashboard/partials/table.html" %}
+</div>
+
+<script>
+  // Live clock — ticks every second client-side.
+  (function () {
+    function tick() {
+      var d = new Date();
+      var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      var pad = function (n) { return n < 10 ? '0' + n : '' + n; };
+      var s = 'LIVE · ' + pad(d.getDate()) + ' ' + months[d.getMonth()] + ' ' + d.getFullYear()
+            + ' · ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+      var el = document.getElementById('bunker-clock');
+      if (el) el.textContent = s;
+    }
+    tick();
+    setInterval(tick, 1000);
+  })();
+</script>
+{% endblock %}
