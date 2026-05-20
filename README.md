@@ -37,6 +37,7 @@ Each app has its own isolated `.venv` (per-framework via uv) and imports the edi
 |-----------|-----|-------------|------------|---------|
 | Dash | 606 | 7 | — | `apps/dash_app/` |
 | Django | 577 | 5 | — | `apps/django_app/` |
+| FastAPI | 620 | 8 | — | `apps/fastapi_app/` |
 | Flask | 437 | 5 | — | `apps/flask_app/` |
 <!-- END measure.py -->
 
