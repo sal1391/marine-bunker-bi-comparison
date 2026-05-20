@@ -105,3 +105,31 @@ def get_data() -> pd.DataFrame:
     PARQUET_PATH.parent.mkdir(parents=True, exist_ok=True)
     df.to_parquet(PARQUET_PATH, index=False)
     return df
+
+
+def filter_data(
+    df: pd.DataFrame,
+    date_range: tuple[date, date] | None = None,
+    ports: list[str] | None = None,
+    grades: list[str] | None = None,
+    segments: list[str] | None = None,
+) -> pd.DataFrame:
+    """Apply optional filters to a copy of `df`.
+
+    Semantics:
+      - None for any param: that dimension is not filtered.
+      - Empty list for a categorical param: explicitly select nothing → 0 rows.
+      - Date range is inclusive on both ends.
+    """
+    out = df
+    if date_range is not None:
+        start, end = date_range
+        mask = (out["date"].dt.date >= start) & (out["date"].dt.date <= end)
+        out = out[mask]
+    if ports is not None:
+        out = out[out["port"].isin(ports)]
+    if grades is not None:
+        out = out[out["grade"].isin(grades)]
+    if segments is not None:
+        out = out[out["customer_segment"].isin(segments)]
+    return out.reset_index(drop=True)
