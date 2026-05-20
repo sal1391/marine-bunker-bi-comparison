@@ -27,6 +27,10 @@ Thumbs.db
 # Superpowers
 .superpowers/
 
+# Tooling configs (Claude Code, Maestro)
+.claude/
+.maestro/
+
 # Build artifacts
 build/
 dist/
