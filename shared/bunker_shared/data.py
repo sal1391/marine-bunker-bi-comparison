@@ -225,3 +225,23 @@ def timeseries(df: pd.DataFrame) -> pd.DataFrame:
     grouped.columns = ["date", "port", "daily_margin"]
     grouped["port"] = grouped["port"].astype(str)
     return grouped.sort_values(["date", "port"]).reset_index(drop=True)
+
+
+def by_grade_segment(df: pd.DataFrame) -> pd.DataFrame:
+    """Total margin pivoted as grade (rows) × customer_segment (cols).
+
+    Always returns the full GRADES × SEGMENTS grid (zero-filled), so charts
+    have stable axes regardless of which categories are present.
+    """
+    pivot = (
+        df.pivot_table(
+            index="grade", columns="customer_segment",
+            values="total_margin", aggfunc="sum",
+            observed=False, fill_value=0.0,
+        )
+        if len(df) > 0
+        else pd.DataFrame(0.0, index=GRADES, columns=SEGMENTS)
+    )
+    # Force complete index/columns and stable order
+    pivot = pivot.reindex(index=GRADES, columns=SEGMENTS, fill_value=0.0)
+    return pivot
