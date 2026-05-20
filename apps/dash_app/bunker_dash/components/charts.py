@@ -50,3 +50,34 @@ def figure_grade_segment(df: pd.DataFrame) -> go.Figure:
         xaxis_title=None,
     )
     return fig
+
+
+def figure_heatmap(df: pd.DataFrame) -> go.Figure:
+    pivot = port_grade_heatmap(df)
+    # Diverging scale: red below zero, white at zero, green above
+    colorscale = [
+        [0.0, COLORS["down"]],
+        [0.5, "#ffffff"],
+        [1.0, COLORS["up"]],
+    ]
+    z = pivot.values
+    abs_max = max(abs(z.min()), abs(z.max()), 1.0)
+    fig = go.Figure(
+        data=go.Heatmap(
+            z=z,
+            x=list(pivot.columns),
+            y=list(pivot.index),
+            colorscale=colorscale,
+            zmin=-abs_max,
+            zmax=abs_max,
+            hovertemplate="%{y} · %{x}<br>Avg $%{z:,.2f}/MT<extra></extra>",
+            colorbar=dict(thickness=8, len=0.6, tickfont=dict(size=9, color=COLORS["muted"])),
+        ),
+        layout={"template": PLOTLY_TEMPLATE_NAME},
+    )
+    fig.update_layout(
+        title="Avg Margin per MT — Port × Grade",
+        height=300,
+        xaxis=dict(side="top"),
+    )
+    return fig
