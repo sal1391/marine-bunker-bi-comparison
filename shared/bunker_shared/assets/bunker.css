@@ -1,0 +1,201 @@
+/* bunker.css — shared Bloomberg-style sheet for HTMX/Jinja-based apps.
+ * Locked palette: ink #0a0a0a, accent #fa5300, up #0a8754, down #c5283d.
+ */
+
+:root {
+  --bg: #ffffff;
+  --bg-alt: #f4f4f2;
+  --ink: #0a0a0a;
+  --muted: #666666;
+  --rule: #e4e4e0;
+  --accent: #fa5300;
+  --up: #0a8754;
+  --down: #c5283d;
+  --header-bg: #000000;
+  --serif: Georgia, "Times New Roman", serif;
+  --sans: Inter, "Helvetica Neue", Arial, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 13px;
+  -webkit-font-smoothing: antialiased;
+}
+
+.bunker-header {
+  background: var(--header-bg);
+  color: #fff;
+  padding: 10px 18px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 3px solid var(--accent);
+}
+
+.bunker-header .wordmark {
+  font-family: var(--serif);
+  font-weight: 900;
+  font-size: 18px;
+  letter-spacing: -0.5px;
+}
+
+.bunker-header .label {
+  color: #bbb;
+  font-size: 11px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  margin-left: 14px;
+}
+
+.bunker-header .clock {
+  color: #999;
+  font-size: 10px;
+  letter-spacing: 0.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bunker-subnav {
+  background: var(--bg-alt);
+  border-bottom: 1px solid var(--rule);
+  padding: 6px 18px;
+  font-size: 10px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--muted);
+  display: flex;
+  gap: 18px;
+}
+
+.bunker-subnav a {
+  color: var(--muted);
+  text-decoration: none;
+  padding-bottom: 4px;
+}
+
+.bunker-subnav a.active {
+  color: var(--ink);
+  font-weight: 700;
+  border-bottom: 2px solid var(--accent);
+}
+
+.bunker-filters {
+  display: flex;
+  gap: 14px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--rule);
+  align-items: end;
+  flex-wrap: wrap;
+}
+
+.bunker-filters label {
+  display: flex;
+  flex-direction: column;
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+  color: var(--muted);
+  gap: 3px;
+}
+
+.bunker-filters input,
+.bunker-filters select {
+  font-family: var(--sans);
+  font-size: 12px;
+  padding: 4px 6px;
+  border: 1px solid var(--rule);
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.bunker-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1px;
+  background: var(--rule);
+  border-bottom: 1px solid var(--rule);
+}
+
+.bunker-kpis .kpi {
+  background: var(--bg);
+  padding: 14px 16px;
+}
+
+.bunker-kpis .kpi-label {
+  color: var(--muted);
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+}
+
+.bunker-kpis .kpi-value {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bunker-kpis .kpi-delta { font-size: 10px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.bunker-kpis .kpi-delta.up   { color: var(--up); }
+.bunker-kpis .kpi-delta.down { color: var(--down); }
+.bunker-kpis .kpi-delta.flat { color: var(--muted); }
+
+.bunker-grid {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 1px;
+  background: var(--rule);
+}
+.bunker-grid > * { background: var(--bg); padding: 14px 16px; }
+
+.bunker-section-title {
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: 13px;
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 6px;
+  margin-bottom: 10px;
+}
+
+.bunker-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+.bunker-table th,
+.bunker-table td {
+  padding: 5px 8px;
+  border-bottom: 1px solid #f0f0ee;
+  text-align: left;
+}
+.bunker-table th {
+  font-size: 9px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 600;
+  border-bottom: 1px solid var(--rule);
+}
+.bunker-table td.num,
+.bunker-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.bunker-table td.margin-positive { color: var(--up); font-variant-numeric: tabular-nums; text-align: right; }
+.bunker-table td.margin-negative { color: var(--down); font-variant-numeric: tabular-nums; text-align: right; }
+
+.bunker-export-btn {
+  background: var(--ink);
+  color: #fff;
+  border: none;
+  padding: 6px 14px;
+  font-family: var(--sans);
+  font-size: 10px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.bunker-export-btn:hover { background: var(--accent); }
