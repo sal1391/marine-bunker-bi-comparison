@@ -34,6 +34,7 @@ APPS_UNDER_TEST = {
         "dir": "apps/reflex_app", "port": 8005, "path": "/parity/export",
         "boot_timeout": 120,
     },
+    "panel": {"dir": "apps/panel_app", "port": 8007, "path": "/parity/export"},
 }
 
 
