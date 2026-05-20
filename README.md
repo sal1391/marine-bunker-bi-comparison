@@ -1,36 +1,87 @@
-# Marine Bunker Fuel Margin Monitor — Python Web Framework Comparison
+# Marine Bunker Fuel Margin Monitor — 8 Python Frameworks
 
-**Scenario.** A BI manager on a marine fuel trading desk is evaluating Python web/UI frameworks as alternatives to Tableau for internal tools. This repo builds the same dashboard ("Bunker Margin Monitor") eight times, once per framework, against an identical synthetic dataset and an identical Bloomberg.com-Markets visual style.
+The **same dashboard** built **eight times** in eight different Python web frameworks, so you can compare them side-by-side.
 
-> **Anvil is intentionally excluded.** Anvil requires its hosted platform and cannot be built as a local, file-based project alongside the others.
+It's a fake marine fuel trading desk dashboard — KPIs, charts, a transactions table, CSV export. Bloomberg-style look. Every app reads the same synthetic 5000-row dataset and renders the same numbers. The differences are entirely in how each framework gets you there.
 
-## Frameworks
+---
 
-1. **Django** — HTMX + server-rendered Plotly (port 8001)
-2. **Flask** — Jinja2 + Plotly.js (port 8002)
-3. **FastAPI** — typed API + HTMX/Jinja2 (port 8003)
-4. **NiceGUI** — pure-Python UI (port 8004)
-5. **Reflex** — declarative reactive state (port 8005)
-6. **Dash** — Plotly's batteries-included framework (port 8006)
-7. **Panel** — HoloViz/Bokeh (port 8007)
-8. **Flet** — Flutter widgets, web + desktop (port 8008)
+## Run it
 
-## Quick start
+### Step 1 — one-time setup
+
+Open **PowerShell** in this folder and run:
 
 ```powershell
-# 1. Install uv (Windows)
 irm https://astral.sh/uv/install.ps1 | iex
-
-# 2. Sync the shared package
-cd shared && uv sync && cd ..
-
-# 3. Run any app
-./scripts/run.ps1 dash          # opens http://localhost:8006
 ```
 
-Each app has its own isolated `.venv` (per-framework via uv) and imports the editable `bunker-shared` package.
+Close PowerShell and reopen it. (That installs **uv**, the package manager this project uses. The very first app you run will spend a minute or two downloading that framework's dependencies — after that, booting is fast.)
 
-## Comparison
+### Step 2 — pick an app, run it, open the URL
+
+In PowerShell, from this folder:
+
+```powershell
+./scripts/run.ps1 dash       # then open http://localhost:8006
+./scripts/run.ps1 django     # then open http://localhost:8001
+./scripts/run.ps1 flask      # then open http://localhost:8002
+./scripts/run.ps1 fastapi    # then open http://localhost:8003
+./scripts/run.ps1 nicegui    # then open http://localhost:8004
+./scripts/run.ps1 reflex     # then open http://localhost:8005
+./scripts/run.ps1 panel      # then open http://localhost:8007
+./scripts/run.ps1 flet       # then open http://localhost:8008
+```
+
+**Stop an app:** `Ctrl+C` in the PowerShell window.
+
+**Run multiple at once:** open separate PowerShell windows, run a different app in each, open them in different browser tabs. They use different ports so they don't fight.
+
+> Each app's first launch downloads its framework into its own `.venv` (30 sec – 2 min). After that, restarts are fast.
+> **Reflex** is the slow one — its first launch compiles a Next.js bundle (~2 min). After that, also fast.
+
+---
+
+## What to click in each one
+
+All 8 dashboards look the same on the surface. Each has **one or two things only it does well** — click those to feel the difference.
+
+### Dash — http://localhost:8006
+**Click a bar** in the *Margin by Grade × Segment* chart. Every other chart and the transactions table cross-filters to that specific grade + segment. Click the same bar again to clear. When you change the date range, watch the orange **"Loading…"** badge appear over the heatmap — that's a background callback running on a worker process.
+
+### Django — http://localhost:8001
+Go to **http://localhost:8001/admin/** for the auto-generated Django admin. Login is `admin` / `admin`. All 5000 transactions are right there with filter/sort/search — that admin UI is what Django gave you for free.
+
+### Flask — http://localhost:8002
+Watch the **scrolling headlines** above the navigation — that's a live Server-Sent Events stream. Click **Settings** in the top nav to see the Flask-Login flow (login `admin` / `admin`).
+
+### FastAPI — http://localhost:8003
+Open **http://localhost:8003/docs** for the auto-generated Swagger UI. Every dashboard endpoint is also a typed public API. The dashboard itself literally consumes its own API to render.
+
+### NiceGUI — http://localhost:8004
+There's **zero hand-written HTML** in this app — the entire UI is built with Python widgets. Click any **cell in the heatmap** — every chart and the table re-filters to that port × grade. Click any **row in the transactions table** to pop a detail dialog.
+
+### Reflex — http://localhost:8005
+Try these deep-link URLs:
+- http://localhost:8005/port/Singapore
+- http://localhost:8005/grade/VLSFO
+
+There's also a **CSV upload** button in the filter rail — drop in any CSV with matching columns and it merges into your session view.
+
+### Panel — http://localhost:8007
+On the time series chart, use the **box-select tool** in the toolbar (the dashed-rectangle icon, top-right of the chart). Drag-select a region — the transactions table filters to just those dates. The same dashboard code also runs inside Jupyter (`apps/panel_app/notebook_demo.ipynb`).
+
+### Flet — http://localhost:8008
+Change a filter and watch the **KPI numbers fade-animate** to their new values. You can also run this app as a **native desktop window** instead of in your browser:
+
+```powershell
+cd apps/flet_app
+python -m uv run python app.py --mode desktop
+```
+
+---
+
+## How the frameworks compare
 
 <!-- BEGIN measure.py -->
 | Framework | LOC | Direct deps | Cold start | App dir |
@@ -45,64 +96,67 @@ Each app has its own isolated `.venv` (per-framework via uv) and imports the edi
 | Reflex | 1180 | 3 | — | `apps/reflex_app/` |
 <!-- END measure.py -->
 
-Regenerate the table any time the code changes:
+LOC counts non-blank, non-comment Python lines. Deps are direct ones in each app's `pyproject.toml`.
+Regenerate any time with `python -m uv run python scripts/measure.py --write`.
 
+### Which one would you actually pick?
+
+| If you want… | Pick |
+|---|---|
+| The simplest BI dashboard for non-developers | **Dash** or **Panel** |
+| To replace a Tableau report with strict polish | **Dash** + custom CSS, or **Panel** |
+| To embed inside an existing Django or Flask service | match whatever you already use |
+| An API-first dashboard with multiple UI consumers | **FastAPI** |
+| To write zero HTML / JavaScript | **NiceGUI** or **Reflex** |
+| To also ship a desktop installer | **Flet** |
+| To go from a Jupyter notebook to a shareable app fast | **Panel** |
+
+---
+
+## Troubleshooting
+
+**"uv : The term 'uv' is not recognized"**
+You skipped the one-time setup. Run `irm https://astral.sh/uv/install.ps1 | iex`, close PowerShell, reopen it.
+
+**"python : The term 'python' is not recognized"**
+Install Python 3.11 or newer from [python.org/downloads](https://www.python.org/downloads/). On the install screen check **"Add Python to PATH"**.
+
+**"Port 8001 is already in use"** (or any other port)
+You already have an app running on that port from a previous PowerShell window. Find it and `Ctrl+C`. If you can't find it, restart your computer.
+
+**An app crashes on first launch**
+Try forcing a fresh dependency sync. From this folder:
 ```powershell
-uv run python scripts/measure.py --write
+cd apps/dash_app           # or whichever app
+python -m uv sync
+python -m uv run python app.py
 ```
+If it still fails, paste the error.
 
-## Per-framework notes
+**Verify every app actually boots**
+Run:
+```powershell
+python -m uv run python scripts/smoke_all.py
+```
+That script boots each app in turn, hits its homepage, and reports OK or FAIL for all 8.
 
-### Dash (port 8006)
-- **Showcase features:** cross-filtered linked charts via `@callback`; native DataTable with conditional formatting and per-column filters; background long_callback heatmap with a progress badge.
-- **Run:** `./scripts/run.ps1 dash`
-- **Opinion:** _(to be filled in as the project progresses)_
+---
 
-### Reflex (port 8005)
-- **Showcase features:** declarative `rx.State` with cached `@rx.var` computed properties (filtered DataFrame, KPIs, recharts data are all reactive); dynamic routing — `/port/[port]` and `/grade/[grade]` pre-filter the dashboard; `rx.upload` widget that parses a CSV and merges its rows into the in-memory view for the session.
-- **Run:** `./scripts/run.ps1 reflex`
-- **Ports.** Dev mode binds the frontend (Vite/React-Router) on `:8005` and a Starlette backend on `:8505`. The parity-test harness sets `BUNKER_PARITY_MODE=1` which switches Reflex into `--env prod` (statically-exported SPA served from the Python backend) on a single port (8005), so the parity-export URL lives at `http://localhost:8005/parity/export` in that mode.
-- **First-boot cost.** `reflex init` writes a Next.js-style project into `apps/reflex_app/.web/` and pulls Node packages on first run (~2 min). Subsequent boots are ~5 s.
-- **Opinion:** _(to be filled in as the project progresses)_
-
-### Flet (port 8008)
-- **Showcase features:**
-  1. **Same code, two runtimes.** `apps/flet_app/app.py` accepts `--mode web` (default — binds `http://localhost:8008`) and `--mode desktop` (opens a native Flutter window via `ft.AppView.FLET_APP`, no browser needed). The dashboard is rendered through Flet/Flutter widgets in both cases.
-  2. **Native Flutter animations on KPI cards.** Each KPI value lives inside an `ft.AnimatedSwitcher` with `FADE` transition. When a filter mutates and the value changes, the new number cross-fades in instead of swapping instantly.
-  3. **System tray icon — deferred.** Flet 0.85 does not expose a stable `TrayIcon` control on Windows. The hook is wired in `bunker_flet/tray.py` and degrades gracefully (no crash, no log noise) when the symbol is missing. Planned for a future Flet release.
-- **Run:** `./scripts/run.ps1 flet`  (web mode). For desktop: `python app.py --mode desktop` from inside `apps/flet_app/` (requires `flet-desktop` which `flet` pulls in lazily on first desktop launch).
-- **Parity sidecar.** Flet's WebSocket transport isn't trivially extensible with arbitrary HTTP routes, so `app.py` spawns a tiny Flask sibling process on **port 8088** that serves `/parity/export`. The parity-test harness hits the sidecar, not Flet's `:8008`. Both processes are killed cleanly on exit via psutil's process-tree walk (see `tests/test_parity.py`).
-- **Charts.** Pulled from the separate `flet-charts` package (the in-tree charts were extracted from `flet` itself in 0.80+). Uses `LineChart` (one series per port, ~60-point downsample), `BarChart` (grade groups × segment rods), and a custom `Container`-grid heatmap because there's no native heatmap widget.
-- **Opinion:** _(to be filled in as the project progresses)_
-
-### Django, Flask, FastAPI, NiceGUI, Panel
-_(All scaffolded — see per-framework sections above or `docs/superpowers/plans/`.)_
-
-## Which framework when?
-
-| Need | Pick |
-|------|------|
-| Internal BI dashboard for non-technical analysts | Dash, Panel |
-| Replace a Tableau report with strict polish | Dash + custom CSS, or Panel |
-| Embedded in an existing Django/Flask service | match the host |
-| API-first dashboard with multiple UI consumers (incl. mobile) | FastAPI |
-| Pure-Python team that hates HTML | NiceGUI, Reflex |
-| Need a desktop installer too | Flet |
-| Quickest from notebook to shareable app | Panel |
-
-_(Recommendations finalized as each framework's app comes online.)_
-
-## Layout
+## What's where
 
 ```
-shared/                              ← bunker-shared editable package
 apps/<framework>_app/                ← one runnable dashboard per framework
-tests/                               ← shared-data tests + parity test
-scripts/                             ← run.ps1, measure.py
-docs/superpowers/specs/              ← design spec
-docs/superpowers/plans/              ← implementation plans (this is one)
+shared/bunker_shared/                ← the synthetic data + Bloomberg-style palette every app imports
+scripts/run.ps1                      ← the runner you use
+scripts/measure.py                   ← regenerates the comparison table above
+scripts/smoke_all.py                 ← boots every app and verifies HTTP 200
+tests/                               ← parity tests proving all 8 apps produce identical CSV
+docs/superpowers/specs/              ← original design spec
+docs/superpowers/plans/              ← implementation plan per framework
 ```
 
-## License
+---
 
-_(TBD — internal evaluation project. Not for redistribution as-is.)_
+## A note on Anvil
+
+The user asked for 8 frameworks. There's a 9th popular Python web framework called **Anvil** that was deliberately excluded — Anvil requires their hosted platform and can't be built as a local file-based project alongside these. The other 8 frameworks all run locally.
