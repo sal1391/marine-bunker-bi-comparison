@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+
+{% block body %}
+<div class="bunker-header">
+  <div>
+    <span class="wordmark">Bunker</span>
+    <span class="label">Margin Monitor · FastAPI</span>
+  </div>
+  <div style="display:flex; gap:14px; align-items:center;">
+    <a class="docs-badge" href="/docs" target="_blank" rel="noopener">Swagger /docs</a>
+    <a class="docs-badge" href="/redoc" target="_blank" rel="noopener">ReDoc</a>
+    <div id="bunker-clock" class="clock">LIVE</div>
+  </div>
+</div>
+
+<div class="bunker-subnav">
+  {% for tab in tabs %}
+    <a href="#" class="{% if tab == active_tab %}active{% endif %}">{{ tab }}</a>
+  {% endfor %}
+</div>
+
+<form id="filter-form" class="bunker-filters" method="get" action="/">
+  <label>Start
+    <input type="date" name="start" value="{{ start_date }}" min="{{ start_date }}" max="{{ end_date }}">
+  </label>
+  <label>End
+    <input type="date" name="end" value="{{ end_date }}" min="{{ start_date }}" max="{{ end_date }}">
+  </label>
+  <label>Ports
+    <select name="ports" multiple size="4">
+      {% for p in ports %}<option value="{{ p }}" selected>{{ p }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Grades
+    <select name="grades" multiple size="3">
+      {% for g in grades %}<option value="{{ g }}" selected>{{ g }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Segments
+    <select name="segments" multiple size="3">
+      {% for s in segments %}<option value="{{ s }}" selected>{{ s }}</option>{% endfor %}
+    </select>
+  </label>
+</form>
+
+<div id="bunker-kpis" class="bunker-kpis">
+  {% include "partials/kpis.html" %}
+</div>
+
+<div class="bunker-grid">
+  <div id="chart-timeseries-wrap">
+    <div id="chart-timeseries" style="width:100%"></div>
+  </div>
+  <div id="chart-grade-segment-wrap">
+    <div id="chart-grade-segment" style="width:100%"></div>
+  </div>
+</div>
+
+<div class="bunker-grid-2x">
+  <div class="cell" id="chart-heatmap-wrap">
+    <div id="chart-heatmap" style="width:100%"></div>
+  </div>
+  <div class="cell">
+    <div class="bunker-section-title">Notes</div>
+    <p style="font-size: 11px; color: var(--muted); line-height: 1.5;">
+      Diverging scale — red below zero, white at zero, green above. The
+      dashboard fetches everything via a single
+      <code>/api/dashboard</code> call that runs the four computations
+      concurrently with <code>asyncio.gather</code> +
+      <code>asyncio.to_thread</code>. Open <a href="/docs">/docs</a> to
+      explore the typed schema.
+    </p>
+  </div>
+</div>
+
+<div class="bunker-export-row">
+  <a class="bunker-export-btn" href="/export.csv{% if filter_qs %}?{{ filter_qs }}{% endif %}">Export CSV</a>
+</div>
+
+<div id="transactions-table-wrap">
+  {% include "partials/table.html" %}
+</div>
+
+<script id="initial-timeseries" type="application/json">{{ fig_timeseries|safe }}</script>
+<script id="initial-grade-segment" type="application/json">{{ fig_grade_segment|safe }}</script>
+<script id="initial-heatmap" type="application/json">{{ fig_heatmap|safe }}</script>
+
+<script>
+  // ── Live clock ─────────────────────────────────────────────────────────
+  (function () {
+    function tick() {
+      var d = new Date();
+      var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      var pad = function (n) { return n < 10 ? '0' + n : '' + n; };
+      var s = 'LIVE · ' + pad(d.getDate()) + ' ' + months[d.getMonth()] + ' ' + d.getFullYear()
+            + ' · ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+      var el = document.getElementById('bunker-clock');
+      if (el) el.textContent = s;
+    }
+    tick();
+    setInterval(tick, 1000);
+  })();
+
+  // ── Initial figure mount + filter-driven refresh via /api/dashboard ────
+  (function () {
+    var plotlyCfg = { displayModeBar: false, responsive: true };
+
+    function mount(divId, fig) {
+      if (!fig) return;
+      Plotly.react(divId, fig.data || [], fig.layout || {}, plotlyCfg);
+    }
+
+    function readEmbedded(id) {
+      var el = document.getElementById(id);
+      if (!el) return null;
+      try { return JSON.parse(el.textContent); } catch (e) { return null; }
+    }
+
+    // Mount the figures the server pre-rendered into the page.
+    mount('chart-timeseries',    readEmbedded('initial-timeseries'));
+    mount('chart-grade-segment', readEmbedded('initial-grade-segment'));
+    mount('chart-heatmap',       readEmbedded('initial-heatmap'));
+
+    function renderKpis(cards) {
+      var host = document.getElementById('bunker-kpis');
+      if (!host || !Array.isArray(cards)) return;
+      host.innerHTML = cards.map(function (k) {
+        return ''
+          + '<div class="kpi">'
+          +   '<div class="kpi-label">' + k.label + '</div>'
+          +   '<div class="kpi-value">' + k.value
+          +     '<span style="font-size:10px;color:var(--muted);font-weight:400">'
+          +       (k.unit ? ' ' + k.unit : '')
+          +     '</span>'
+          +   '</div>'
+          +   '<div class="kpi-delta ' + k.delta_kind + '">'
+          +     k.arrow + ' ' + k.delta_pct
+          +   '</div>'
+          + '</div>';
+      }).join('');
+    }
+
+    function buildQs() {
+      var form = document.getElementById('filter-form');
+      if (!form) return '';
+      return new URLSearchParams(new FormData(form)).toString();
+    }
+
+    function refresh() {
+      var qs = buildQs();
+      // One async-gather aggregate request for the four heavy payloads.
+      fetch('/api/dashboard?' + qs)
+        .then(function (r) { return r.json(); })
+        .then(function (agg) {
+          mount('chart-timeseries',    agg.timeseries);
+          mount('chart-grade-segment', agg.grade_segment);
+          mount('chart-heatmap',       agg.heatmap);
+        })
+        .catch(function () { /* network blip — keep last good figure */ });
+      // KPIs use the pre-formatted card endpoint so we don't reimplement formatting in JS.
+      fetch('/api/kpis/cards?' + qs)
+        .then(function (r) { return r.json(); })
+        .then(renderKpis)
+        .catch(function () { });
+    }
+
+    var form = document.getElementById('filter-form');
+    if (form) {
+      var debounce;
+      form.addEventListener('change', function () {
+        clearTimeout(debounce);
+        debounce = setTimeout(refresh, 150);
+      });
+    }
+  })();
+</script>
+{% endblock %}
