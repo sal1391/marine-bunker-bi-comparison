@@ -39,6 +39,7 @@ Each app has its own isolated `.venv` (per-framework via uv) and imports the edi
 | Django | 577 | 5 | — | `apps/django_app/` |
 | FastAPI | 620 | 8 | — | `apps/fastapi_app/` |
 | Flask | 437 | 5 | — | `apps/flask_app/` |
+| Flet | 1109 | 7 | — | `apps/flet_app/` |
 | NiceGUI | 682 | 4 | — | `apps/nicegui_app/` |
 | Panel | 700 | 6 | — | `apps/panel_app/` |
 | Reflex | 1180 | 3 | — | `apps/reflex_app/` |
@@ -64,8 +65,18 @@ uv run python scripts/measure.py --write
 - **First-boot cost.** `reflex init` writes a Next.js-style project into `apps/reflex_app/.web/` and pulls Node packages on first run (~2 min). Subsequent boots are ~5 s.
 - **Opinion:** _(to be filled in as the project progresses)_
 
-### Django, Flask, FastAPI, NiceGUI, Panel, Flet
-_(Django/Flask/FastAPI/NiceGUI scaffolded; Panel/Flet pending — see `docs/superpowers/plans/`)_
+### Flet (port 8008)
+- **Showcase features:**
+  1. **Same code, two runtimes.** `apps/flet_app/app.py` accepts `--mode web` (default — binds `http://localhost:8008`) and `--mode desktop` (opens a native Flutter window via `ft.AppView.FLET_APP`, no browser needed). The dashboard is rendered through Flet/Flutter widgets in both cases.
+  2. **Native Flutter animations on KPI cards.** Each KPI value lives inside an `ft.AnimatedSwitcher` with `FADE` transition. When a filter mutates and the value changes, the new number cross-fades in instead of swapping instantly.
+  3. **System tray icon — deferred.** Flet 0.85 does not expose a stable `TrayIcon` control on Windows. The hook is wired in `bunker_flet/tray.py` and degrades gracefully (no crash, no log noise) when the symbol is missing. Planned for a future Flet release.
+- **Run:** `./scripts/run.ps1 flet`  (web mode). For desktop: `python app.py --mode desktop` from inside `apps/flet_app/` (requires `flet-desktop` which `flet` pulls in lazily on first desktop launch).
+- **Parity sidecar.** Flet's WebSocket transport isn't trivially extensible with arbitrary HTTP routes, so `app.py` spawns a tiny Flask sibling process on **port 8088** that serves `/parity/export`. The parity-test harness hits the sidecar, not Flet's `:8008`. Both processes are killed cleanly on exit via psutil's process-tree walk (see `tests/test_parity.py`).
+- **Charts.** Pulled from the separate `flet-charts` package (the in-tree charts were extracted from `flet` itself in 0.80+). Uses `LineChart` (one series per port, ~60-point downsample), `BarChart` (grade groups × segment rods), and a custom `Container`-grid heatmap because there's no native heatmap widget.
+- **Opinion:** _(to be filled in as the project progresses)_
+
+### Django, Flask, FastAPI, NiceGUI, Panel
+_(All scaffolded — see per-framework sections above or `docs/superpowers/plans/`.)_
 
 ## Which framework when?
 
