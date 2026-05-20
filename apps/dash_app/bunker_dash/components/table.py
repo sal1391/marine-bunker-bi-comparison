@@ -26,8 +26,10 @@ def transactions_table() -> dash_table.DataTable:
         id="bunker-table",
         columns=COLUMNS,
         page_size=25,
+        page_action="native",
         sort_action="native",
         filter_action="native",
+        filter_options={"placeholder_text": "filter…"},
         style_table={"overflowX": "auto", "fontFamily": FONTS["sans"]},
         style_cell={
             "fontFamily": FONTS["sans"],
@@ -43,6 +45,7 @@ def transactions_table() -> dash_table.DataTable:
             "letterSpacing": "1px",
             "color": COLORS["muted"],
         },
+        style_filter={"backgroundColor": COLORS["bg_alt"]},
         style_data_conditional=[
             {
                 "if": {"filter_query": "{margin_per_mt} > 0", "column_id": "margin_per_mt"},
