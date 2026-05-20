@@ -1,6 +1,7 @@
 """Dash entrypoint."""
 from __future__ import annotations
 
+import io
 from datetime import datetime
 
 from dash import Dash, html, dcc, Input, Output, State
@@ -40,6 +41,17 @@ def create_app() -> Dash:
                              style={"background": COLORS["bg"], "padding": "14px 16px"}),
                     html.Div(dcc.Graph(id="chart-heatmap", config={"displayModeBar": False}),
                              style={"background": COLORS["bg"], "padding": "14px 16px"}),
+                ],
+            ),
+            html.Div(
+                style={"display": "flex", "justifyContent": "flex-end", "padding": "8px 16px"},
+                children=[
+                    html.Button("Export CSV", id="btn-export", className="bunker-export-btn",
+                                style={"background": COLORS["ink"], "color": "#fff", "border": "none",
+                                       "padding": "6px 14px", "fontFamily": FONTS["sans"],
+                                       "fontSize": "10px", "letterSpacing": "1px",
+                                       "textTransform": "uppercase", "cursor": "pointer"}),
+                    dcc.Download(id="download-csv"),
                 ],
             ),
             html.Div(
@@ -143,6 +155,28 @@ def create_app() -> Dash:
             dr = (_date.fromisoformat(start_date[:10]), _date.fromisoformat(end_date[:10]))
         filtered = filter_data(df, date_range=dr, ports=ports, grades=grades, segments=segments)
         return df_to_records(filtered)
+
+    @app.callback(
+        Output("download-csv", "data"),
+        Input("btn-export", "n_clicks"),
+        State("f-date-range", "start_date"),
+        State("f-date-range", "end_date"),
+        State("f-ports", "value"),
+        State("f-grades", "value"),
+        State("f-segments", "value"),
+        prevent_initial_call=True,
+    )
+    def _export(_n, start_date, end_date, ports, grades, segments):
+        from datetime import date as _date
+        df = get_data()
+        dr = None
+        if start_date and end_date:
+            dr = (_date.fromisoformat(start_date[:10]), _date.fromisoformat(end_date[:10]))
+        filtered = filter_data(df, date_range=dr, ports=ports, grades=grades, segments=segments)
+        buf = io.StringIO()
+        filtered.to_csv(buf, index=False)
+        fname = f"bunker_filtered_{datetime.now():%Y%m%d_%H%M%S}.csv"
+        return dict(content=buf.getvalue(), filename=fname)
 
     return app
 
