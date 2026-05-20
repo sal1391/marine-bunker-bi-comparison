@@ -23,6 +23,7 @@ from bunker_shared._constants import PORTS
 
 APPS_UNDER_TEST = {
     "dash": {"dir": "apps/dash_app", "port": 8006, "path": "/parity/export"},
+    "django": {"dir": "apps/django_app", "port": 8001, "path": "/parity/export"},
 }
 
 
