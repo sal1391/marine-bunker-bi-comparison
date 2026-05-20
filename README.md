@@ -39,6 +39,7 @@ Each app has its own isolated `.venv` (per-framework via uv) and imports the edi
 | Django | 577 | 5 | — | `apps/django_app/` |
 | FastAPI | 620 | 8 | — | `apps/fastapi_app/` |
 | Flask | 437 | 5 | — | `apps/flask_app/` |
+| NiceGUI | 682 | 4 | — | `apps/nicegui_app/` |
 <!-- END measure.py -->
 
 Regenerate the table any time the code changes:
