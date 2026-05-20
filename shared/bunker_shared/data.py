@@ -245,3 +245,19 @@ def by_grade_segment(df: pd.DataFrame) -> pd.DataFrame:
     # Force complete index/columns and stable order
     pivot = pivot.reindex(index=GRADES, columns=SEGMENTS, fill_value=0.0)
     return pivot
+
+
+def port_grade_heatmap(df: pd.DataFrame) -> pd.DataFrame:
+    """Average margin per metric ton, pivoted as port (rows) × grade (cols).
+
+    Always returns the full PORTS × GRADES grid, zero-filled where the
+    filter excludes a combo, so chart axes remain stable.
+    """
+    if len(df) == 0:
+        return pd.DataFrame(0.0, index=PORTS, columns=GRADES)
+    pivot = df.pivot_table(
+        index="port", columns="grade",
+        values="margin_per_mt", aggfunc="mean",
+        observed=False, fill_value=0.0,
+    )
+    return pivot.reindex(index=PORTS, columns=GRADES, fill_value=0.0)
