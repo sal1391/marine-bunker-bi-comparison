@@ -6,6 +6,7 @@ from datetime import datetime
 
 import diskcache
 from dash import Dash, DiskcacheManager, html, dcc, Input, Output, State
+from flask import request, Response
 
 from bunker_shared.style import register_template, COLORS, FONTS
 from bunker_shared.data import get_data, filter_data, kpis
@@ -249,8 +250,39 @@ def create_app() -> Dash:
         fname = f"bunker_filtered_{datetime.now():%Y%m%d_%H%M%S}.csv"
         return dict(content=buf.getvalue(), filename=fname)
 
+    @app.server.route("/parity/export")
+    def _parity_export():
+        """Deterministic CSV endpoint for the parity test harness.
+
+        Query params: ports=A,B (comma-separated), grades=A,B, segments=A,B,
+        start=YYYY-MM-DD, end=YYYY-MM-DD. All optional.
+        """
+        from datetime import date as _date
+        df = get_data()
+        ports_q = request.args.get("ports")
+        grades_q = request.args.get("grades")
+        segments_q = request.args.get("segments")
+        start_q = request.args.get("start")
+        end_q = request.args.get("end")
+        dr = None
+        if start_q and end_q:
+            dr = (_date.fromisoformat(start_q), _date.fromisoformat(end_q))
+        filtered = filter_data(
+            df,
+            date_range=dr,
+            ports=ports_q.split(",") if ports_q else None,
+            grades=grades_q.split(",") if grades_q else None,
+            segments=segments_q.split(",") if segments_q else None,
+        )
+        return Response(filtered.to_csv(index=False), mimetype="text/csv")
+
     return app
 
 
 if __name__ == "__main__":
-    create_app().run(debug=True, port=8006)
+    import os
+    # Parity harness sets BUNKER_PARITY_MODE=1; disable the reloader so we can
+    # cleanly terminate the subprocess (the reloader would otherwise leave a
+    # detached child Flask process bound to the port after terminate()).
+    _parity = os.environ.get("BUNKER_PARITY_MODE") == "1"
+    create_app().run(debug=not _parity, port=8006)
