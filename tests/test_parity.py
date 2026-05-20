@@ -35,6 +35,10 @@ APPS_UNDER_TEST = {
         "boot_timeout": 120,
     },
     "panel": {"dir": "apps/panel_app", "port": 8007, "path": "/parity/export"},
+    # Flet's WebSocket transport isn't trivially extensible with arbitrary HTTP
+    # routes, so the parity test hits a sidecar Flask process on 8088 that
+    # `app.py` spawns alongside the main Flet server on 8008.
+    "flet": {"dir": "apps/flet_app", "port": 8088, "path": "/parity/export"},
 }
 
 
