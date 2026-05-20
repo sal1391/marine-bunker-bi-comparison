@@ -40,6 +40,7 @@ Each app has its own isolated `.venv` (per-framework via uv) and imports the edi
 | FastAPI | 620 | 8 | — | `apps/fastapi_app/` |
 | Flask | 437 | 5 | — | `apps/flask_app/` |
 | NiceGUI | 682 | 4 | — | `apps/nicegui_app/` |
+| Reflex | 1178 | 3 | — | `apps/reflex_app/` |
 <!-- END measure.py -->
 
 Regenerate the table any time the code changes:
@@ -55,8 +56,15 @@ uv run python scripts/measure.py --write
 - **Run:** `./scripts/run.ps1 dash`
 - **Opinion:** _(to be filled in as the project progresses)_
 
-### Django, Flask, FastAPI, NiceGUI, Reflex, Panel, Flet
-_(scaffolded in subsequent plans — see `docs/superpowers/plans/`)_
+### Reflex (port 8005)
+- **Showcase features:** declarative `rx.State` with cached `@rx.var` computed properties (filtered DataFrame, KPIs, recharts data are all reactive); dynamic routing — `/port/[port]` and `/grade/[grade]` pre-filter the dashboard; `rx.upload` widget that parses a CSV and merges its rows into the in-memory view for the session.
+- **Run:** `./scripts/run.ps1 reflex`
+- **Ports.** Dev mode binds the frontend (Vite/React-Router) on `:8005` and a Starlette backend on `:8505`. The parity-test harness sets `BUNKER_PARITY_MODE=1` which switches Reflex into `--env prod` (statically-exported SPA served from the Python backend) on a single port (8005), so the parity-export URL lives at `http://localhost:8005/parity/export` in that mode.
+- **First-boot cost.** `reflex init` writes a Next.js-style project into `apps/reflex_app/.web/` and pulls Node packages on first run (~2 min). Subsequent boots are ~5 s.
+- **Opinion:** _(to be filled in as the project progresses)_
+
+### Django, Flask, FastAPI, NiceGUI, Panel, Flet
+_(Django/Flask/FastAPI/NiceGUI scaffolded; Panel/Flet pending — see `docs/superpowers/plans/`)_
 
 ## Which framework when?
 
