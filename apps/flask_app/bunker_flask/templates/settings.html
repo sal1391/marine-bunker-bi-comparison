@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block title %}Settings — Bunker · Flask{% endblock %}
+
+{% block body %}
+<div class="bunker-header">
+  <div>
+    <span class="wordmark">Bunker</span>
+    <span class="label">Margin Monitor · Flask · Settings</span>
+  </div>
+  <div style="display:flex; gap:14px; align-items:center;">
+    <a href="{{ url_for('views.dashboard') }}" style="color:#bbb; font-size:10px; letter-spacing:1px; text-transform:uppercase; text-decoration:none;">Dashboard</a>
+    <a href="{{ url_for('auth.logout') }}"     style="color:#bbb; font-size:10px; letter-spacing:1px; text-transform:uppercase; text-decoration:none;">Logout</a>
+    <div class="clock">Signed in as {{ user.username }}</div>
+  </div>
+</div>
+
+<div class="bunker-marquee">
+  <span class="tag">Tape</span>
+  <span id="headline-feed" class="feed">Connecting to market feed…</span>
+</div>
+
+<div class="bunker-subnav">
+  <a href="#" class="active">Settings</a>
+  <a href="#">Preferences</a>
+  <a href="#">API keys</a>
+  <a href="#">Notifications</a>
+</div>
+
+<div style="padding: 24px; max-width: 720px;">
+  <div class="bunker-section-title">Account</div>
+  <table class="bunker-table" style="margin-bottom: 32px;">
+    <tbody>
+      <tr><td style="color: var(--muted); width: 200px;">Username</td><td>{{ user.username }}</td></tr>
+      <tr><td style="color: var(--muted);">Role</td><td>Demo administrator</td></tr>
+      <tr><td style="color: var(--muted);">Session</td><td>Flask-Login (cookie)</td></tr>
+    </tbody>
+  </table>
+
+  <div class="bunker-section-title">About this page</div>
+  <p style="font-size: 12px; color: var(--muted); line-height: 1.6;">
+    This page is guarded by <code>@login_required</code>. Hitting it without an active
+    session redirects to <code>/login</code>. Credentials are hard-coded
+    (<code>admin</code> / <code>admin</code>) — this is a Flask-feature showcase, not real auth.
+  </p>
+</div>
+{% endblock %}

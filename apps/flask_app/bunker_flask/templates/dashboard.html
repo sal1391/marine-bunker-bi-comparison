@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+
+{% block body %}
+<div class="bunker-header">
+  <div>
+    <span class="wordmark">Bunker</span>
+    <span class="label">Margin Monitor · Flask</span>
+  </div>
+  <div style="display:flex; gap:14px; align-items:center;">
+    {% if current_user.is_authenticated %}
+      <a href="{{ url_for('auth.settings') }}" style="color:#bbb; font-size:10px; letter-spacing:1px; text-transform:uppercase; text-decoration:none;">Settings</a>
+      <a href="{{ url_for('auth.logout') }}"   style="color:#bbb; font-size:10px; letter-spacing:1px; text-transform:uppercase; text-decoration:none;">Logout</a>
+    {% else %}
+      <a href="{{ url_for('auth.login') }}"    style="color:#bbb; font-size:10px; letter-spacing:1px; text-transform:uppercase; text-decoration:none;">Login</a>
+    {% endif %}
+    <div id="bunker-clock" class="clock">LIVE</div>
+  </div>
+</div>
+
+<div class="bunker-marquee">
+  <span class="tag">Tape</span>
+  <span id="headline-feed" class="feed">Connecting to market feed…</span>
+</div>
+
+<div class="bunker-subnav">
+  {% for tab in tabs %}
+    <a href="#" class="{% if tab == active_tab %}active{% endif %}">{{ tab }}</a>
+  {% endfor %}
+</div>
+
+<form id="filter-form" class="bunker-filters" method="get" action="{{ url_for('views.dashboard') }}"
+      hx-get="{{ url_for('views.kpis_partial') }}"
+      hx-trigger="change delay:150ms"
+      hx-target="#bunker-kpis"
+      hx-swap="innerHTML"
+      hx-include="this">
+  <label>Start
+    <input type="date" name="start" value="{{ start_date }}" min="{{ start_date }}" max="{{ end_date }}">
+  </label>
+  <label>End
+    <input type="date" name="end" value="{{ end_date }}" min="{{ start_date }}" max="{{ end_date }}">
+  </label>
+  <label>Ports
+    <select name="ports" multiple size="4">
+      {% for p in ports %}<option value="{{ p }}" selected>{{ p }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Grades
+    <select name="grades" multiple size="3">
+      {% for g in grades %}<option value="{{ g }}" selected>{{ g }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Segments
+    <select name="segments" multiple size="3">
+      {% for s in segments %}<option value="{{ s }}" selected>{{ s }}</option>{% endfor %}
+    </select>
+  </label>
+
+  {# Hidden triggers fan the same `change` event out to every figure endpoint
+     and the table partial. The chart endpoints live under /api so figures
+     return JSON; we re-render them client-side via Plotly.react. #}
+  <span style="display:none"
+        hx-get="{{ url_for('api.fig_timeseries') }}"
+        hx-trigger="change from:#filter-form delay:150ms"
+        hx-include="#filter-form"
+        hx-swap="none"
+        onload=""
+        ></span>
+  <span style="display:none"
+        hx-get="{{ url_for('views.table_partial') }}"
+        hx-trigger="change from:#filter-form delay:150ms"
+        hx-target="#transactions-table-wrap"
+        hx-swap="innerHTML"
+        hx-include="#filter-form"></span>
+</form>
+
+<div id="bunker-kpis" class="bunker-kpis">
+  {% include "partials/kpis.html" %}
+</div>
+
+<div class="bunker-grid">
+  <div id="chart-timeseries-wrap">
+    <div id="chart-timeseries" style="width:100%"></div>
+  </div>
+  <div id="chart-grade-segment-wrap">
+    <div id="chart-grade-segment" style="width:100%"></div>
+  </div>
+</div>
+
+<div class="bunker-grid-2x">
+  <div class="cell" id="chart-heatmap-wrap">
+    <div id="chart-heatmap" style="width:100%"></div>
+  </div>
+  <div class="cell">
+    <div class="bunker-section-title">Notes</div>
+    <p style="font-size: 11px; color: var(--muted); line-height: 1.5;">
+      Diverging scale — red below zero, white at zero, green above. Charts are
+      served as JSON from the <code>/api/figure/*</code> Blueprint and mounted
+      client-side via <code>Plotly.react()</code>; KPIs come from
+      <code>/api/kpis</code>; the table is an HTMX HTML partial.
+    </p>
+  </div>
+</div>
+
+<div class="bunker-export-row">
+  <a class="bunker-export-btn" href="{{ url_for('exports.export_csv') }}{% if filter_qs %}?{{ filter_qs }}{% endif %}">Export CSV</a>
+</div>
+
+<div id="transactions-table-wrap">
+  {% include "partials/table.html" %}
+</div>
+
+<script>
+  // ── Live clock ─────────────────────────────────────────────────────────
+  (function () {
+    function tick() {
+      var d = new Date();
+      var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      var pad = function (n) { return n < 10 ? '0' + n : '' + n; };
+      var s = 'LIVE · ' + pad(d.getDate()) + ' ' + months[d.getMonth()] + ' ' + d.getFullYear()
+            + ' · ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+      var el = document.getElementById('bunker-clock');
+      if (el) el.textContent = s;
+    }
+    tick();
+    setInterval(tick, 1000);
+  })();
+
+  // ── Initial figure mount + filter-driven refresh ───────────────────────
+  (function () {
+    var plotlyCfg = { displayModeBar: false, responsive: true };
+
+    function mount(divId, figJson) {
+      var fig = (typeof figJson === 'string') ? JSON.parse(figJson) : figJson;
+      Plotly.react(divId, fig.data || [], fig.layout || {}, plotlyCfg);
+    }
+
+    // Initial render from the JSON the view embedded.
+    mount('chart-timeseries',    {{ fig_timeseries|safe }});
+    mount('chart-grade-segment', {{ fig_grade_segment|safe }});
+    mount('chart-heatmap',       {{ fig_heatmap|safe }});
+
+    function refreshFigures() {
+      var form = document.getElementById('filter-form');
+      if (!form) return;
+      var qs = new URLSearchParams(new FormData(form)).toString();
+      Promise.all([
+        fetch('{{ url_for("api.fig_timeseries") }}?'    + qs).then(function (r) { return r.json(); }),
+        fetch('{{ url_for("api.fig_grade_segment") }}?' + qs).then(function (r) { return r.json(); }),
+        fetch('{{ url_for("api.fig_heatmap") }}?'       + qs).then(function (r) { return r.json(); }),
+      ]).then(function (figs) {
+        mount('chart-timeseries',    figs[0]);
+        mount('chart-grade-segment', figs[1]);
+        mount('chart-heatmap',       figs[2]);
+      }).catch(function (e) { /* network blip — keep last good figure */ });
+    }
+
+    var form = document.getElementById('filter-form');
+    if (form) {
+      var debounce;
+      form.addEventListener('change', function () {
+        clearTimeout(debounce);
+        debounce = setTimeout(refreshFigures, 150);
+      });
+    }
+  })();
+</script>
+{% endblock %}
