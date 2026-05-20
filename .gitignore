@@ -52,3 +52,6 @@ apps/reflex_app/reflex.json
 
 # Parity-test stdout captures (written by tests/test_parity.py)
 apps/*/.parity-stdout-*.log
+
+# Smoke-test log files (written by scripts/smoke_all.py)
+.smoke-*.log
