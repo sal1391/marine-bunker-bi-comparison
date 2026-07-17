@@ -10,7 +10,6 @@ warm up on first boot but warm cache should be fast).
 from __future__ import annotations
 
 import os
-import shutil
 import subprocess
 import sys
 import time
